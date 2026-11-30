@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -42,6 +43,7 @@ data class DetailState(
     val screenshotUrls: List<String> = emptyList(),
     val isDescriptionExpanded: Boolean = false,
     val installState: InstallState = InstallState.NotInstalled,
+    val isInWishlist: Boolean = false,
     val isLoading: Boolean = false,
     val isMissing: Boolean = false,
     val errorMessage: String? = null,
@@ -55,6 +57,7 @@ sealed interface DetailAction {
     data object OnDescriptionClick : DetailAction
     data object OnShowcaseAppClick : DetailAction
     data object OnRetryClick : DetailAction
+    data object OnWishlistClick : DetailAction
 }
 
 sealed interface DetailEffect {
@@ -81,6 +84,7 @@ class DetailViewModel @Inject constructor(
     private var installJob: Job? = null
 
     init {
+        observeAppDetails()
         loadDetails(destination.gameId)
     }
 
@@ -98,6 +102,46 @@ class DetailViewModel @Inject constructor(
                 _effects.send(DetailEffect.NavigateToAppList)
             }
             DetailAction.OnRetryClick -> loadDetails(destination.gameId)
+            DetailAction.OnWishlistClick -> toggleWishlist()
+        }
+    }
+
+    fun toggleWishlist() {
+        viewModelScope.launch {
+            gamesRepository.toggleWishlist(destination.gameId)
+        }
+    }
+
+    private fun observeAppDetails() {
+        viewModelScope.launch {
+            gamesRepository.observeAppDetails(destination.gameId)
+                .catch {
+                    _state.update {
+                        it.copy(
+                            isLoading = false,
+                            errorMessage = LOAD_ERROR,
+                        )
+                    }
+                }
+                .collect { appDetails ->
+                    _state.update { state ->
+                        state.copy(
+                            isLoading = false,
+                            isMissing = false,
+                            errorMessage = null,
+                            gameId = appDetails.id,
+                            title = appDetails.name,
+                            description = appDetails.description,
+                            category = appDetails.category,
+                            imageUrl = appDetails.iconUrl,
+                            developer = appDetails.developer,
+                            ageRating = appDetails.ageRating,
+                            sizeMb = appDetails.size,
+                            screenshotUrls = appDetails.screenshotUrls,
+                            isInWishlist = appDetails.isInWishlist,
+                        )
+                    }
+                }
         }
     }
 
@@ -159,42 +203,32 @@ class DetailViewModel @Inject constructor(
                 )
             }
             val showcasePages = gamesRepository.getShowcasePages()
+            _state.update { it.copy(showcasePages = showcasePages) }
             try {
-                val details = gamesRepository.getAppDetails(gameId)
-                _state.update {
-                    it.copy(
-                        isLoading = false,
-                        gameId = details.id,
-                        title = details.name,
-                        description = details.description,
-                        category = details.category,
-                        imageUrl = details.iconUrl,
-                        developer = details.developer,
-                        ageRating = details.ageRating,
-                        sizeMb = details.size,
-                        screenshotUrls = details.screenshotUrls,
-                        showcasePages = showcasePages,
-                    )
-                }
+                gamesRepository.getAppDetails(gameId)
             } catch (error: CancellationException) {
                 throw error
             } catch (error: HttpException) {
-                _state.update {
-                    it.copy(
-                        isLoading = false,
-                        isMissing = error.code() == 404,
-                        errorMessage = if (error.code() == 404) null else LOAD_ERROR,
-                        showcasePages = showcasePages,
-                    )
-                }
+                publishLoadError(
+                    isMissing = error.code() == 404,
+                    message = if (error.code() == 404) null else LOAD_ERROR,
+                )
             } catch (_: Exception) {
-                _state.update {
-                    it.copy(
-                        isLoading = false,
-                        errorMessage = LOAD_ERROR,
-                        showcasePages = showcasePages,
-                    )
-                }
+                publishLoadError(isMissing = false, message = LOAD_ERROR)
+            }
+        }
+    }
+
+    private fun publishLoadError(isMissing: Boolean, message: String?) {
+        _state.update { state ->
+            if (state.title.isNotEmpty()) {
+                state.copy(isLoading = false)
+            } else {
+                state.copy(
+                    isLoading = false,
+                    isMissing = isMissing,
+                    errorMessage = message,
+                )
             }
         }
     }

@@ -15,5 +15,6 @@ class AppDetailsMapper @Inject constructor() {
         iconUrl = dto.iconUrl,
         screenshotUrls = dto.screenshotUrlList,
         description = dto.description,
+        isInWishlist = false,
     )
 }

@@ -96,6 +96,7 @@ class CatalogApiTest {
         assertEquals(8.2, details.size, 0.001)
         assertEquals(listOf("https://example.com/1.jpg", "https://example.com/2.jpg"), details.screenshotUrls)
         assertEquals("long description", details.description)
+        assertEquals(false, details.isInWishlist)
     }
 
     private fun api(): CatalogApi {

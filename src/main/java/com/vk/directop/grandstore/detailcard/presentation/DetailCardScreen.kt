@@ -63,7 +63,10 @@ fun DetailCardScreen(
             .padding(16.dp),
     ) {
         CardColorsTopBar(
+            isInWishlist = state.isInWishlist,
+            wishlistEnabled = !state.isLoading && !state.isMissing && state.errorMessage == null,
             onBackClick = { onAction(DetailAction.OnBackClick) },
+            onWishlistClick = { onAction(DetailAction.OnWishlistClick) },
             onShareClick = { onAction(DetailAction.OnShareClick) },
         )
         val errorMessage = state.errorMessage
