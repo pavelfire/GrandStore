@@ -146,7 +146,10 @@ fun DetailCardScreen(
                     .padding(top = 4.dp),
             )
         }
-        ScreenShotsItem(screenshotUrls = state.screenshotUrls)
+        ScreenShotsItem(
+            screenshotUrls = state.screenshotUrls,
+            onScreenshotClick = { index -> onAction(DetailAction.OnScreenshotClick(index)) },
+        )
         AppDescriptionItem(
             description = state.description,
             isExpanded = state.isDescriptionExpanded,
@@ -164,6 +167,16 @@ fun DetailCardScreen(
             modifier = Modifier.padding(top = 24.dp),
         )
         }
+    }
+    val openedScreenshotIndex = state.openedScreenshotIndex
+    if (openedScreenshotIndex != null && openedScreenshotIndex in state.screenshotUrls.indices) {
+        ScreenshotViewerScreen(
+            screenshotUrls = state.screenshotUrls,
+            currentIndex = openedScreenshotIndex,
+            onPrevious = { onAction(DetailAction.OnScreenshotViewerPrevious) },
+            onNext = { onAction(DetailAction.OnScreenshotViewerNext) },
+            onClose = { onAction(DetailAction.OnScreenshotViewerClose) },
+        )
     }
 }
 

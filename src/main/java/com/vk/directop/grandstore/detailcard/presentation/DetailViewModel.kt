@@ -48,6 +48,7 @@ data class DetailState(
     val isMissing: Boolean = false,
     val errorMessage: String? = null,
     val showcasePages: List<List<Game>> = emptyList(),
+    val openedScreenshotIndex: Int? = null,
 )
 
 sealed interface DetailAction {
@@ -58,6 +59,10 @@ sealed interface DetailAction {
     data object OnShowcaseAppClick : DetailAction
     data object OnRetryClick : DetailAction
     data object OnWishlistClick : DetailAction
+    data class OnScreenshotClick(val index: Int) : DetailAction
+    data object OnScreenshotViewerClose : DetailAction
+    data object OnScreenshotViewerPrevious : DetailAction
+    data object OnScreenshotViewerNext : DetailAction
 }
 
 sealed interface DetailEffect {
@@ -103,6 +108,38 @@ class DetailViewModel @Inject constructor(
             }
             DetailAction.OnRetryClick -> loadDetails(destination.gameId)
             DetailAction.OnWishlistClick -> toggleWishlist()
+            is DetailAction.OnScreenshotClick -> openScreenshot(action.index)
+            DetailAction.OnScreenshotViewerClose -> closeScreenshotViewer()
+            DetailAction.OnScreenshotViewerPrevious -> showPreviousScreenshot()
+            DetailAction.OnScreenshotViewerNext -> showNextScreenshot()
+        }
+    }
+
+    private fun openScreenshot(index: Int) {
+        val openedIndex = ScreenshotViewer.openIndex(index, _state.value.screenshotUrls.size) ?: return
+        _state.update { it.copy(openedScreenshotIndex = openedIndex) }
+    }
+
+    private fun closeScreenshotViewer() {
+        _state.update { it.copy(openedScreenshotIndex = null) }
+    }
+
+    private fun showPreviousScreenshot() {
+        _state.update { state ->
+            val currentIndex = state.openedScreenshotIndex ?: return@update state
+            state.copy(openedScreenshotIndex = ScreenshotViewer.previousIndex(currentIndex))
+        }
+    }
+
+    private fun showNextScreenshot() {
+        _state.update { state ->
+            val currentIndex = state.openedScreenshotIndex ?: return@update state
+            state.copy(
+                openedScreenshotIndex = ScreenshotViewer.nextIndex(
+                    index = currentIndex,
+                    count = state.screenshotUrls.size,
+                ),
+            )
         }
     }
 
@@ -139,6 +176,9 @@ class DetailViewModel @Inject constructor(
                             sizeMb = appDetails.size,
                             screenshotUrls = appDetails.screenshotUrls,
                             isInWishlist = appDetails.isInWishlist,
+                            openedScreenshotIndex = state.openedScreenshotIndex?.takeIf { index ->
+                                index in appDetails.screenshotUrls.indices
+                            },
                         )
                     }
                 }
