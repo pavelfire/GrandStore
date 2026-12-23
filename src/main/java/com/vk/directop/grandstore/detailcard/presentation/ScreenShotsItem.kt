@@ -1,5 +1,6 @@
 package com.vk.directop.grandstore.detailcard.presentation
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -15,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -24,7 +26,9 @@ import coil.compose.AsyncImage
 @Composable
 fun ScreenShotsItem(
     screenshotUrls: List<String>,
+    onScreenshotClick: (Int) -> Unit = {},
 ) {
+    if (screenshotUrls.isEmpty()) return
     val scrollState = rememberScrollState()
     Column(
         modifier = Modifier.fillMaxWidth()
@@ -41,15 +45,19 @@ fun ScreenShotsItem(
                 .horizontalScroll(scrollState),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            screenshotUrls.forEach { url ->
+            screenshotUrls.forEachIndexed { index, url ->
                 AsyncImage(
                     model = url,
-                    contentDescription = "Screenshot",
+                    contentDescription = "Снимок ${index + 1}",
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
                         .width(240.dp)
                         .height(140.dp)
-                        .clip(RoundedCornerShape(16.dp)),
+                        .clip(RoundedCornerShape(16.dp))
+                        .clickable(
+                            role = Role.Button,
+                            onClick = { onScreenshotClick(index) },
+                        ),
                 )
             }
         }
@@ -65,4 +73,3 @@ private fun ScreenShotsItemPreview() {
         ),
     )
 }
-
